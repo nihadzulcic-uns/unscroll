@@ -197,10 +197,10 @@ class StatsRepository(private val context: Context) {
         stats: List<UsageStats>,
         packageNames: Set<String>
     ): Int {
-        val totalForegroundMillis = stats.asSequence()
-            .filter { it.packageName in packageNames }
-            .sumOf { it.totalTimeInForeground.coerceAtLeast(0L) }
-        return (totalForegroundMillis / 60_000L).toInt()
+        return usageMinutesFromForegroundMillis(
+            stats.map { it.packageName to it.totalTimeInForeground },
+            packageNames
+        )
     }
 
     private fun interceptionKeyForToday(): String {
@@ -213,4 +213,22 @@ class StatsRepository(private val context: Context) {
         )
         return "key_real_interceptions_$dateKey"
     }
+}
+
+
+/**
+ * Pure usage aggregation so the minute conversion can be verified with local unit tests.
+ * Android can return multiple rows per package; aggregate milliseconds before truncating.
+ */
+internal fun usageMinutesFromForegroundMillis(
+    entries: List<Pair<String, Long>>,
+    packageNames: Set<String>
+): Int {
+    val totalForegroundMillis = entries.asSequence()
+        .filter { (packageName, _) -> packageName in packageNames }
+        .sumOf { (_, foregroundMillis) -> foregroundMillis.coerceAtLeast(0L) }
+
+    return (totalForegroundMillis / 60_000L)
+        .coerceAtMost(Int.MAX_VALUE.toLong())
+        .toInt()
 }
