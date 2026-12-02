@@ -151,11 +151,6 @@ fun ProtectionScreen(
             config = uiState.youtubeConfig,
             onConfigChange = onUpdateYouTube,
             onOpenAccessibilitySettings = openAccessibilitySettings,
-            onOpenOverlaySettings = {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")))
-                }
-            }
         )
 
         Spacer(modifier = Modifier.height(12.dp))
