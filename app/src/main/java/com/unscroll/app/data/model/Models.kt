@@ -69,7 +69,7 @@ data class AppProtectionConfig(
     val app: TargetApp,
     val isProtectionEnabled: Boolean = false, // Starts unconfigured until user explicitly enables
     val blockShortFormOnly: Boolean = true,  // e.g. Reels or Shorts only, allows DMs / long videos
-    val dailyLimitMinutes: Int = 20,
+    val dailyLimitMinutes: Int = 20, // Configurable target: 0..1440 minutes; enforcement is not active yet
     val intentionalPauseSeconds: Int = 10,
     val blockExplorePage: Boolean = true,
     val status: ServiceStatus = ServiceStatus.NOT_CONFIGURED
