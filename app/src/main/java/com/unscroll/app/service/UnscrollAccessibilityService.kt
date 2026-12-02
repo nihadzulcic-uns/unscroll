@@ -11,6 +11,7 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import com.unscroll.app.data.model.TargetApp
 import com.unscroll.app.data.repository.SettingsRepository
+import com.unscroll.app.data.repository.StatsRepository
 
 /**
  * Native Android Accessibility Service that checks selected view IDs for Instagram Reels
@@ -36,11 +37,13 @@ class UnscrollAccessibilityService : AccessibilityService() {
     private var activeTargetPackage: String? = null
     private var isFeedCurrentlyIntercepted = false
     private lateinit var settingsRepository: SettingsRepository
+    private lateinit var statsRepository: StatsRepository
     private val mainHandler = Handler(Looper.getMainLooper())
 
     override fun onCreate() {
         super.onCreate()
         settingsRepository = SettingsRepository(applicationContext)
+        statsRepository = StatsRepository(applicationContext)
     }
 
     override fun onServiceConnected() {
@@ -100,8 +103,7 @@ class UnscrollAccessibilityService : AccessibilityService() {
 
         when (packageName) {
             TargetApp.INSTAGRAM.packageName -> {
-                if (!settingsRepository.instagramConfig.value.isProtectionEnabled ||
-                    (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this))) {
+                if (!settingsRepository.instagramConfig.value.isProtectionEnabled) {
                     isFeedCurrentlyIntercepted = false
                     return
                 }
@@ -127,8 +129,7 @@ class UnscrollAccessibilityService : AccessibilityService() {
             }
 
             TargetApp.YOUTUBE.packageName -> {
-                if (!settingsRepository.youtubeConfig.value.isProtectionEnabled ||
-                    (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this))) {
+                if (!settingsRepository.youtubeConfig.value.isProtectionEnabled) {
                     isFeedCurrentlyIntercepted = false
                     return
                 }
@@ -167,7 +168,7 @@ class UnscrollAccessibilityService : AccessibilityService() {
             listOf("clips_viewer", "reel_viewer", "reel_player")
         )
         if (isReelsActive && !isFeedCurrentlyIntercepted) {
-            isFeedCurrentlyIntercepted = triggerMindfulInterception("Instagram Reels")
+            isFeedCurrentlyIntercepted = recordFeedEntry("Instagram Reels")
         } else if (!isReelsActive) {
             isFeedCurrentlyIntercepted = false
         }
@@ -179,7 +180,7 @@ class UnscrollAccessibilityService : AccessibilityService() {
             listOf("reel_player_page", "shorts_container", "shorts_player")
         )
         if (isShortsActive && !isFeedCurrentlyIntercepted) {
-            isFeedCurrentlyIntercepted = triggerMindfulInterception("YouTube Shorts")
+            isFeedCurrentlyIntercepted = recordFeedEntry("YouTube Shorts")
         } else if (!isShortsActive) {
             isFeedCurrentlyIntercepted = false
         }
@@ -231,29 +232,18 @@ class UnscrollAccessibilityService : AccessibilityService() {
         return false
     }
 
-    private fun triggerMindfulInterception(appName: String): Boolean {
-        Log.i(TAG, "Feed identifier matched for: $appName")
-        val intent = Intent(this, FocusOverlayService::class.java).apply {
-            action = FocusOverlayService.ACTION_SHOW_INTERCEPT
-            putExtra(FocusOverlayService.EXTRA_APP_NAME, appName)
-        }
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                startForegroundService(intent)
-            } else {
-                startService(intent)
-            }
-            // Android accepting the request does not guarantee that the overlay window was created.
-            mainHandler.postDelayed({
-                if (FocusOverlayService.overlayState == FocusOverlayService.OVERLAY_STATE_FAILED) {
-                    isFeedCurrentlyIntercepted = false
-                    Log.w(TAG, "Overlay creation failed; allowing a later accessibility event to retry")
-                }
-            }, 2_000L)
-            return true
+    /**
+     * Records one detected entry per feed session. This prototype does not show
+     * an overlay or block navigation; detection identifiers remain experimental.
+     */
+    private fun recordFeedEntry(appName: String): Boolean {
+        Log.i(TAG, "Detected feed entry: $appName")
+        return try {
+            statsRepository.recordInterception()
+            true
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to start overlay service; feed detection may retry", e)
-            return false
+            Log.e(TAG, "Could not record detected feed entry: $appName", e)
+            false
         }
     }
 
