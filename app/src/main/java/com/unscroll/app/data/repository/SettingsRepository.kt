@@ -94,7 +94,7 @@ class SettingsRepository(private val context: Context) {
     ): AppProtectionConfig {
         val isEnabled = prefs.getBoolean(enabledKey, false)
         val shortFormOnly = if (reelsOnlyKey != null) prefs.getBoolean(reelsOnlyKey, true) else false
-        val limit = prefs.getInt(limitKey, app.defaultDailyLimitMinutes)
+        val limit = prefs.getInt(limitKey, app.defaultDailyLimitMinutes).coerceIn(0, 1440)
         val pause = prefs.getInt(pauseKey, 10)
         val explore = if (exploreKey != null) prefs.getBoolean(exploreKey, true) else false
 
@@ -126,16 +126,6 @@ class SettingsRepository(private val context: Context) {
             return ServiceStatus.PERMISSION_REQUIRED
         }
 
-        // Check if Overlay permission is granted (required for intercept barrier on Android 6.0+)
-        val canDrawOverlays = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            Settings.canDrawOverlays(context)
-        } else {
-            true
-        }
-        if (!canDrawOverlays) {
-            return ServiceStatus.PERMISSION_REQUIRED
-        }
-
         // Check if service process is currently active
         return if (UnscrollAccessibilityService.isServiceRunning) {
             ServiceStatus.ACTIVE
@@ -160,7 +150,10 @@ class SettingsRepository(private val context: Context) {
     }
 
     fun updateAppConfig(config: AppProtectionConfig) {
-        val verifiedConfig = config.copy(status = resolveStatus(config.isProtectionEnabled))
+        val verifiedConfig = config.copy(
+            dailyLimitMinutes = config.dailyLimitMinutes.coerceIn(0, 1440),
+            status = resolveStatus(config.isProtectionEnabled)
+        )
         when (config.app) {
             TargetApp.INSTAGRAM -> {
                 prefs.edit()
