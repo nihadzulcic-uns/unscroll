@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 import com.unscroll.app.data.model.AppProtectionConfig
 import com.unscroll.app.data.model.ProtectionMode
 import com.unscroll.app.data.model.ServiceStatus
@@ -106,7 +107,7 @@ fun ProtectionScreen(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Manual time limits and strict blocking are not implemented yet, so they are hidden rather than shown as working controls.",
+                    text = "Choose a daily Reels or Shorts allowance from 0 minutes to 24 hours. For now Unscroll detects feed entry; automatic blocking will be added later with your approval.",
                     style = MaterialTheme.typography.bodySmall.copy(color = TextSecondary, fontSize = 11.sp)
                 )
             }
@@ -114,7 +115,7 @@ fun ProtectionScreen(
 
         Spacer(modifier = Modifier.height(6.dp))
         Text(
-            text = "Current prototype: automatic, experimental Reels and Shorts view-ID detection with a dismissible mindful pause. It does not lock the app or enforce a daily quota.",
+            text = "Current prototype detects selected Reels and Shorts interface identifiers. It does not block feeds or enforce the selected time allowance yet.",
             style = MaterialTheme.typography.bodySmall.copy(color = TextMuted, fontSize = 11.sp)
         )
 
@@ -139,11 +140,6 @@ fun ProtectionScreen(
             config = uiState.instagramConfig,
             onConfigChange = onUpdateInstagram,
             onOpenAccessibilitySettings = openAccessibilitySettings,
-            onOpenOverlaySettings = {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")))
-                }
-            }
         )
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -250,7 +246,6 @@ private fun AppProtectionSettingCard(
     config: AppProtectionConfig,
     onConfigChange: (AppProtectionConfig) -> Unit,
     onOpenAccessibilitySettings: () -> Unit,
-    onOpenOverlaySettings: () -> Unit
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -345,7 +340,7 @@ private fun AppProtectionSettingCard(
                             style = MaterialTheme.typography.labelSmall.copy(color = AmberWarning, fontWeight = FontWeight.Bold)
                         )
                         Text(
-                            text = "Enable UNSCROLL Accessibility Service and Display Over Other Apps permission to activate.",
+                            text = "Enable the UNSCROLL Accessibility Service to detect Reels and Shorts.",
                             style = MaterialTheme.typography.bodySmall.copy(color = TextPrimary, fontSize = 11.sp)
                         )
                         Spacer(modifier = Modifier.height(6.dp))
@@ -357,13 +352,6 @@ private fun AppProtectionSettingCard(
                             ) {
                                 Text(text = "Accessibility", fontSize = 10.sp, color = AmberWarning)
                             }
-                            OutlinedButton(
-                                onClick = onOpenOverlaySettings,
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                shape = RoundedCornerShape(6.dp)
-                            ) {
-                                Text(text = "Overlay Perm", fontSize = 10.sp, color = AmberWarning)
-                            }
                         }
                     }
                 }
@@ -374,20 +362,33 @@ private fun AppProtectionSettingCard(
                 HorizontalDivider(color = CharcoalSurfaceBorder)
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // Detection is limited to selected short-form feed identifiers in this version.
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = "Short-form feed detection only",
-                        style = MaterialTheme.typography.bodyMedium.copy(color = TextPrimary, fontSize = 13.sp)
+                Text(
+                    text = "Daily Reels / Shorts allowance",
+                    style = MaterialTheme.typography.bodyMedium.copy(color = TextPrimary, fontSize = 13.sp)
+                )
+                Text(
+                    text = formatAllowance(config.dailyLimitMinutes),
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        color = SoftGreenPrimary,
+                        fontWeight = FontWeight.Bold
                     )
-                    Text(
-                        text = "This experimental version checks selected Reels/Shorts view IDs only. This behavior cannot currently be changed.",
-                        style = MaterialTheme.typography.labelSmall.copy(color = TextMuted, fontSize = 11.sp)
-                    )
+                )
+                Slider(
+                    value = config.dailyLimitMinutes.coerceIn(0, 1440).toFloat(),
+                    onValueChange = { minutes ->
+                        onConfigChange(config.copy(dailyLimitMinutes = minutes.roundToInt().coerceIn(0, 1440)))
+                    },
+                    valueRange = 0f..1440f,
+                    steps = 1439
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("0 min", color = TextMuted, style = MaterialTheme.typography.labelSmall)
+                    Text("24 h", color = TextMuted, style = MaterialTheme.typography.labelSmall)
                 }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
+                Spacer(modifier = Modifier.height(8.dp))
                 Surface(
                     color = AmberWarning.copy(alpha = 0.10f),
                     shape = RoundedCornerShape(8.dp),
@@ -395,12 +396,25 @@ private fun AppProtectionSettingCard(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "Daily time quota is not enforced in this prototype. The limit control will return only when it actually counts usage and locks access reliably.",
+                        text = "Limit is saved separately for this app, but is not enforced yet. This version only attempts to detect entry into Reels or Shorts. Blocking will be added later only with your approval.",
                         modifier = Modifier.padding(10.dp),
                         style = MaterialTheme.typography.labelSmall.copy(color = AmberWarning, fontSize = 11.sp)
                     )
                 }
             }
         }
+    }
+}
+
+
+private fun formatAllowance(minutes: Int): String {
+    val safeMinutes = minutes.coerceIn(0, 1440)
+    val hours = safeMinutes / 60
+    val remainingMinutes = safeMinutes % 60
+    return when {
+        safeMinutes == 0 -> "0 minutes"
+        hours == 0 -> "$remainingMinutes minutes"
+        remainingMinutes == 0 -> "$hours hours"
+        else -> "$hours h $remainingMinutes min"
     }
 }
