@@ -115,7 +115,7 @@ class UnscrollAccessibilityService : AccessibilityService() {
                 } ?: return // A temporary missing window root is not proof that the user left Reels.
 
                 try {
-                    inspectInstagram(rootNode)
+                    inspectInstagram(rootNode, event)
                 } catch (e: Exception) {
                     isFeedCurrentlyIntercepted = false
                     Log.e(TAG, "Instagram feed inspection failed safely", e)
@@ -141,7 +141,7 @@ class UnscrollAccessibilityService : AccessibilityService() {
                 } ?: return // A temporary missing window root is not proof that the user left Reels.
 
                 try {
-                    inspectYouTube(rootNode)
+                    inspectYouTube(rootNode, event)
                 } catch (e: Exception) {
                     isFeedCurrentlyIntercepted = false
                     Log.e(TAG, "YouTube feed inspection failed safely", e)
@@ -162,10 +162,20 @@ class UnscrollAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun inspectInstagram(node: AccessibilityNodeInfo) {
-        val isReelsActive = searchNodesForKeywords(
+    private fun inspectInstagram(node: AccessibilityNodeInfo, event: AccessibilityEvent) {
+        // Instagram changes its active accessibility source while opening and scrolling Reels.
+        // Check the event source first, then the complete active window as a fallback.
+        val isReelsActive = containsFeedIdentifier(
             node,
-            listOf("clips_viewer", "reel_viewer", "reel_player")
+            event,
+            listOf(
+                "clips_viewer",
+                "clips_viewer_container",
+                "clips_video_container",
+                "reel_viewer",
+                "reel_viewer_container",
+                "reel_player"
+            )
         )
         if (isReelsActive && !isFeedCurrentlyIntercepted) {
             isFeedCurrentlyIntercepted = recordFeedEntry("Instagram Reels")
@@ -174,16 +184,52 @@ class UnscrollAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun inspectYouTube(node: AccessibilityNodeInfo) {
-        val isShortsActive = searchNodesForKeywords(
+    private fun inspectYouTube(node: AccessibilityNodeInfo, event: AccessibilityEvent) {
+        // Shorts has used several different resource IDs across YouTube releases.
+        // These are view-ID-only checks; no screen text or descriptions are read.
+        val isShortsActive = containsFeedIdentifier(
             node,
-            listOf("reel_player_page", "shorts_container", "shorts_player")
+            event,
+            listOf(
+                "reel_player_page",
+                "shorts_container",
+                "shorts_player",
+                "shorts_view",
+                "shorts_recycler_view"
+            )
         )
         if (isShortsActive && !isFeedCurrentlyIntercepted) {
             isFeedCurrentlyIntercepted = recordFeedEntry("YouTube Shorts")
         } else if (!isShortsActive) {
             isFeedCurrentlyIntercepted = false
         }
+    }
+
+    private fun containsFeedIdentifier(
+        activeWindow: AccessibilityNodeInfo,
+        event: AccessibilityEvent,
+        identifiers: List<String>
+    ): Boolean {
+        val eventSource = try {
+            event.source
+        } catch (e: Exception) {
+            null
+        }
+
+        val foundInEventSource = try {
+            eventSource?.let { searchNodesForKeywords(it, identifiers) } ?: false
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not inspect accessibility event source", e)
+            false
+        } finally {
+            try {
+                eventSource?.recycle()
+            } catch (e: Exception) {
+                Log.w(TAG, "Could not recycle accessibility event source", e)
+            }
+        }
+
+        return foundInEventSource || searchNodesForKeywords(activeWindow, identifiers)
     }
 
     /**
