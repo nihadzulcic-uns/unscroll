@@ -64,6 +64,18 @@ class UnscrollViewModel(
             }.collect()
         }
 
+        // Keep detected feed-entry counts reactive. AccessibilityService records
+        // entries independently of the Activity, so the UI must collect this flow.
+        viewModelScope.launch {
+            statsRepository.interceptionCounter.collect { count ->
+                _uiState.update { current ->
+                    current.copy(
+                        overview = current.overview.copy(totalInterceptions = count)
+                    )
+                }
+            }
+        }
+
         refreshStats()
     }
 
