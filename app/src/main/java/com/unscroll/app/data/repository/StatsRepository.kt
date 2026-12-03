@@ -22,14 +22,24 @@ import java.util.Calendar
  */
 class StatsRepository(private val context: Context) {
 
+    companion object {
+        // AccessibilityService and ViewModel each create a repository instance.
+        // Share this in-process flow so a service-side detection updates the UI immediately.
+        private val sharedInterceptionCounter = MutableStateFlow(0)
+    }
+
     private val prefs: SharedPreferences = context.getSharedPreferences(
         "unscroll_stats_preferences",
         Context.MODE_PRIVATE
     )
 
     private var activeInterceptionKey = interceptionKeyForToday()
-    private val _interceptionCounter = MutableStateFlow(prefs.getInt(activeInterceptionKey, 0))
+    private val _interceptionCounter = sharedInterceptionCounter
     val interceptionCounter: StateFlow<Int> = _interceptionCounter.asStateFlow()
+
+    init {
+        refreshInterceptionCounterForToday()
+    }
 
     private fun refreshInterceptionCounterForToday() {
         val todayKey = interceptionKeyForToday()
