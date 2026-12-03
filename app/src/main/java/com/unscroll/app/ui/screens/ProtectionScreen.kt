@@ -119,6 +119,45 @@ fun ProtectionScreen(
             style = MaterialTheme.typography.bodySmall.copy(color = TextMuted, fontSize = 11.sp)
         )
 
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp),
+            color = CharcoalSurface,
+            border = androidx.compose.foundation.BorderStroke(1.dp, SoftGreenPrimary.copy(alpha = 0.45f))
+        ) {
+            Row(
+                modifier = Modifier.padding(14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "DETECTED FEED ENTRIES TODAY",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            letterSpacing = 1.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = TextSecondary,
+                            fontSize = 10.sp
+                        )
+                    )
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Text(
+                        text = "Updates when Unscroll recognizes a Reels or Shorts session.",
+                        style = MaterialTheme.typography.bodySmall.copy(color = TextMuted, fontSize = 11.sp)
+                    )
+                }
+                Text(
+                    text = uiState.overview.totalInterceptions.toString(),
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        color = SoftGreenPrimary
+                    )
+                )
+            }
+        }
+
         Spacer(modifier = Modifier.height(20.dp))
 
         // Target Apps Settings
