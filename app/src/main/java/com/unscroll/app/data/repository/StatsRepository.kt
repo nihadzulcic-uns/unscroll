@@ -38,6 +38,7 @@ class StatsRepository(private val context: Context) {
     val interceptionCounter: StateFlow<Int> = _interceptionCounter.asStateFlow()
 
     init {
+        _interceptionCounter.value = prefs.getInt(activeInterceptionKey, 0)
         refreshInterceptionCounterForToday()
     }
 
