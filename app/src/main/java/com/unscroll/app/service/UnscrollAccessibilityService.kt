@@ -66,6 +66,14 @@ class UnscrollAccessibilityService : AccessibilityService() {
         val isTargetPackage = packageName == TargetApp.INSTAGRAM.packageName ||
             packageName == TargetApp.YOUTUBE.packageName
 
+        if (isTargetPackage) {
+            val appLabel = if (packageName == TargetApp.INSTAGRAM.packageName) "Instagram" else "YouTube"
+            statsRepository.recordAccessibilityEvent(
+                appLabel,
+                AccessibilityEvent.eventTypeToString(event.eventType)
+            )
+        }
+
         // We now receive window events across apps so a Reels/Shorts session can end
         // when the user switches to another app. For every non-target app, inspect only
         // the package name and never request or traverse its accessibility window tree.
