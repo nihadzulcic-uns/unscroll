@@ -20,12 +20,18 @@ import java.util.Calendar
  * Zero fabricated or hardcoded statistics. If permission is not granted, displays clear empty state.
  * Interception counts are stored separately for each local calendar day.
  */
+data class DetectionDiagnostics(
+    val eventCount: Int = 0,
+    val lastEvent: String = "No accessibility events received yet"
+)
+
 class StatsRepository(private val context: Context) {
 
     companion object {
         // AccessibilityService and ViewModel each create a repository instance.
         // Share this in-process flow so a service-side detection updates the UI immediately.
         private val sharedInterceptionCounter = MutableStateFlow(0)
+        private val sharedDetectionDiagnostics = MutableStateFlow(DetectionDiagnostics())
     }
 
     private val prefs: SharedPreferences = context.getSharedPreferences(
@@ -36,10 +42,29 @@ class StatsRepository(private val context: Context) {
     private var activeInterceptionKey = interceptionKeyForToday()
     private val _interceptionCounter = sharedInterceptionCounter
     val interceptionCounter: StateFlow<Int> = _interceptionCounter.asStateFlow()
+    val detectionDiagnostics: StateFlow<DetectionDiagnostics> = sharedDetectionDiagnostics.asStateFlow()
 
     init {
         _interceptionCounter.value = prefs.getInt(activeInterceptionKey, 0)
+        sharedDetectionDiagnostics.value = DetectionDiagnostics(
+            eventCount = prefs.getInt("diagnostic_event_count", 0),
+            lastEvent = prefs.getString("diagnostic_last_event", "No accessibility events received yet")
+                ?: "No accessibility events received yet"
+        )
         refreshInterceptionCounterForToday()
+    }
+
+    fun recordAccessibilityEvent(appName: String, eventType: String) {
+        val current = sharedDetectionDiagnostics.value
+        val updated = DetectionDiagnostics(
+            eventCount = current.eventCount + 1,
+            lastEvent = "$appName · $eventType"
+        )
+        sharedDetectionDiagnostics.value = updated
+        prefs.edit()
+            .putInt("diagnostic_event_count", updated.eventCount)
+            .putString("diagnostic_last_event", updated.lastEvent)
+            .apply()
     }
 
     private fun refreshInterceptionCounterForToday() {
