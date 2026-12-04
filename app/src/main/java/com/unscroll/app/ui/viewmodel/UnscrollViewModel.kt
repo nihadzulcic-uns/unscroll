@@ -22,7 +22,9 @@ data class UnscrollUiState(
     val appUsageList: List<DailyAppUsage> = emptyList(),
     val currentLanguage: String = "en",
     val isInterceptionOverlayActive: Boolean = false,
-    val interceptedAppTitle: String = ""
+    val interceptedAppTitle: String = "",
+    val accessibilityEventCount: Int = 0,
+    val lastAccessibilityEvent: String = "No accessibility events received yet"
 )
 
 class UnscrollViewModel(
@@ -71,6 +73,17 @@ class UnscrollViewModel(
                 _uiState.update { current ->
                     current.copy(
                         overview = current.overview.copy(totalInterceptions = count)
+                    )
+                }
+            }
+        }
+
+        viewModelScope.launch {
+            statsRepository.detectionDiagnostics.collect { diagnostics ->
+                _uiState.update { current ->
+                    current.copy(
+                        accessibilityEventCount = diagnostics.eventCount,
+                        lastAccessibilityEvent = diagnostics.lastEvent
                     )
                 }
             }
