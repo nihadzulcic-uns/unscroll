@@ -158,6 +158,40 @@ fun ProtectionScreen(
             }
         }
 
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp),
+            color = CharcoalSurface,
+            border = androidx.compose.foundation.BorderStroke(1.dp, CharcoalSurfaceBorder)
+        ) {
+            Column(modifier = Modifier.padding(12.dp)) {
+                Text(
+                    text = "DETECTION DIAGNOSTICS",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        letterSpacing = 1.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TextSecondary,
+                        fontSize = 10.sp
+                    )
+                )
+                Spacer(modifier = Modifier.height(5.dp))
+                Text(
+                    text = "Accessibility events received: ${uiState.accessibilityEventCount}",
+                    style = MaterialTheme.typography.bodySmall.copy(color = TextPrimary)
+                )
+                Text(
+                    text = "Last event: ${uiState.lastAccessibilityEvent}",
+                    style = MaterialTheme.typography.bodySmall.copy(color = TextMuted, fontSize = 11.sp)
+                )
+                Text(
+                    text = "If this count increases while Instagram is open but detected entries stay at zero, the service is running and we need to identify the current Reels view IDs.",
+                    style = MaterialTheme.typography.bodySmall.copy(color = TextMuted, fontSize = 10.sp)
+                )
+            }
+        }
+
         Spacer(modifier = Modifier.height(20.dp))
 
         // Target Apps Settings
